@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Peptides">
+<title>Peptides Dashboard</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #0f0f11; --surface: #18181b; --border: #27272a; --border-hover: #3f3f46;
+    --text-primary: #fafafa; --text-secondary: #d4d4d8; --text-muted: #a1a1aa;
+    --text-dim: #71717a; --text-faint: #52525b; --text-ghost: #3f3f46;
+    --green-dot: #22c55e;
+    --syn-bg: rgba(6,95,70,0.12); --syn-border: rgba(6,95,70,0.25); --syn-text: #34d399;
+    --con-bg: rgba(155,28,28,0.12); --con-border: rgba(155,28,28,0.25); --con-text: #f87171;
+    --dose-bg: rgba(59,130,246,0.10); --dose-border: rgba(59,130,246,0.25); --dose-text: #60a5fa;
+    --active-bg: #27272a; --hover-bg: #1c1c1f;
+    --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  html, body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+    background: var(--bg); color: var(--text-secondary);
+    height: 100%; overflow: hidden; -webkit-font-smoothing: antialiased;
+  }
+  .app { display: flex; flex-direction: column; height: 100%; height: 100dvh; }
+  .header { padding: calc(16px + var(--safe-top)) 20px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .header-meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+  .header-meta span { font-size: 10px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; }
+  .header-meta .label { color: var(--text-dim); }
+  .header-meta .dot { color: var(--text-ghost); letter-spacing: 0; }
+  .header-meta .count { color: var(--text-faint); }
+  .header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); }
+  .header p { margin-top: 3px; font-size: 11px; color: var(--text-dim); }
+  .view-list, .view-detail { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .view-detail { display: none; }
+  .app.showing-detail .view-list { display: none; }
+  .app.showing-detail .view-detail { display: flex; }
+  .search-box { padding: 12px 16px 8px; flex-shrink: 0; }
+  .search-box input { width: 100%; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text-secondary); font-size: 16px; font-family: inherit; outline: none; }
+  .search-box input:focus { border-color: var(--border-hover); }
+  .search-box input::placeholder { color: var(--text-faint); }
+  .cat-filters { padding: 4px 16px 10px; display: flex; flex-wrap: wrap; gap: 5px; flex-shrink: 0; }
+  .cat-chip { padding: 5px 11px; border-radius: 7px; border: 1px solid var(--border); font-size: 12px; font-family: inherit; font-weight: 500; cursor: pointer; background: transparent; color: var(--text-dim); -webkit-appearance: none; }
+  .cat-chip.active { background: var(--text-primary); color: var(--bg); border-color: var(--text-primary); }
+  .pep-list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 8px calc(16px + var(--safe-bottom)); }
+  .pep-item { display: block; width: 100%; text-align: left; padding: 14px; margin-bottom: 2px; border-radius: 10px; border: none; cursor: pointer; font-family: inherit; background: transparent; -webkit-appearance: none; }
+  .pep-item:active { background: var(--active-bg); }
+  .pep-item.active { background: var(--active-bg); }
+  .pep-item-name { font-size: 15px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+  .pep-item.active .pep-item-name { color: var(--text-primary); }
+  .pep-item-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .pep-mini-tag { font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 600; }
+  .pep-item-more { font-size: 10px; color: var(--text-faint); padding: 2px 4px; }
+  .back-bar { padding: 10px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .back-btn { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; color: var(--syn-text); font-size: 15px; font-family: inherit; font-weight: 500; cursor: pointer; padding: 6px 2px; -webkit-appearance: none; }
+  .detail-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 20px 20px calc(32px + var(--safe-bottom)); animation: slideIn 0.2s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+  .detail-scroll h2 { font-size: 24px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.02em; margin-bottom: 10px; }
+  .detail-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 24px; }
+  .detail-tag { font-size: 12px; padding: 4px 12px; border-radius: 6px; font-weight: 600; }
+  .info-badges { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+  .info-badge { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+  .info-badge-label { font-size: 10px; color: var(--text-dim); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .info-badge-value { font-size: 14px; color: var(--text-secondary); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .section { margin-bottom: 24px; }
+  .section.compact { margin-bottom: 0; }
+  .section-header { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; }
+  .section-icon { font-size: 11px; color: var(--text-faint); }
+  .section-title { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1.2px; }
+  .benefit-row { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+  .benefit-dot { color: var(--green-dot); font-size: 7px; margin-top: 7px; flex-shrink: 0; }
+  .benefit-text { font-size: 14px; color: var(--text-secondary); line-height: 1.5; }
+  .dose-card { background: var(--dose-bg); border: 1px solid var(--dose-border); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+  .dose-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .dose-row:last-child { margin-bottom: 0; }
+  .dose-label { font-size: 12px; color: var(--text-dim); font-weight: 600; }
+  .dose-val { font-size: 14px; color: var(--dose-text); font-weight: 600; }
+  .dose-note { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--dose-border); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 24px; }
+  .two-col.single { grid-template-columns: 1fr; }
+  .pill-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+  .syn-pill { font-size: 13px; padding: 6px 13px; border-radius: 7px; font-weight: 500; background: var(--syn-bg); color: var(--syn-text); border: 1px solid var(--syn-border); }
+  .syn-pill.clickable { cursor: pointer; }
+  .syn-pill.clickable:active { filter: brightness(1.3); }
+  .con-pill { font-size: 13px; padding: 6px 13px; border-radius: 7px; font-weight: 500; background: var(--con-bg); color: var(--con-text); border: 1px solid var(--con-border); }
+  .con-pill.clickable { cursor: pointer; }
+  .con-pill.clickable:active { filter: brightness(1.3); }
+  .se-pill { font-size: 13px; padding: 6px 13px; border-radius: 7px; background: var(--active-bg); color: var(--text-muted); }
+  .se-none { font-size: 13px; color: var(--text-faint); font-style: italic; }
+  .no-match { padding: 32px; text-align: center; color: var(--text-faint); font-size: 14px; }
+  .disclaimer { margin-top: 24px; padding: 14px 16px; background: rgba(234,179,8,0.06); border: 1px solid rgba(234,179,8,0.15); border-radius: 10px; font-size: 12px; color: #ca8a04; line-height: 1.5; }
+  @media (min-width: 768px) {
+    .header { padding: 28px 32px 20px; }
+    .header h1 { font-size: 26px; }
+    .app.showing-detail .view-list { display: flex; }
+    .app.showing-detail .view-detail { display: flex; }
+    .app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: 320px 1fr; }
+    .header { grid-column: 1 / -1; }
+    .view-list { border-right: 1px solid var(--border); overflow: hidden; }
+    .view-detail { display: flex !important; overflow: hidden; }
+    .back-bar { display: none; }
+    .detail-scroll { padding: 32px 40px 48px; animation: none; }
+    .detail-scroll h2 { font-size: 28px; }
+    .pep-item:hover { background: var(--hover-bg); }
+    .empty-state { display: flex; align-items: center; justify-content: center; height: 100%; text-align: center; }
+    .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.15; }
+    .empty-title { font-size: 16px; color: var(--text-faint); font-weight: 500; }
+    .empty-sub { font-size: 13px; color: var(--text-ghost); margin-top: 6px; }
+  }
+  @media (max-width: 767px) { .two-col { grid-template-columns: 1fr; } .empty-state { display: none; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="header">
+    <div class="header-meta"><span class="label">Reference</span><span class="dot">&middot;</span><span class="count">36 peptides</span></div>
+    <h1>Peptides Dashboard</h1>
+    <p>For informational purposes only &mdash; not medical advice</p>
+  </div>
+  <div class="view-list">
+    <div class="search-box"><input type="text" id="searchInput" placeholder="Search peptides..." autocomplete="off" autocorrect="off" spellcheck="false"></div>
+    <div class="cat-filters" id="catFilters"></div>
+    <div class="pep-list" id="pepList"></div>
+  </div>
+  <div class="view-detail">
+    <div class="back-bar"><button class="back-btn" id="backBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>All Peptides</button></div>
+    <div class="detail-scroll" id="detailContent"><div class="empty-state"><div><div class="empty-icon">&#x2B21;</div><div class="empty-title">Select a peptide</div><div class="empty-sub">Choose from the list to view full details</div></div></div></div>
+  </div>
+</div>
+<script>
+var CC={"Muscles":"#9b1c1c","Weight Loss":"#92400e","Immune system":"#065f46","Healing":"#1e40af","Cognitive function":"#5b21b6","Longevity":"#9d174d","Skin":"#be123c","Bones":"#166534","Energy":"#c2410c","Sleep":"#3730a3","Focus":"#115e59","Mitochondrial":"#86198f","Pain":"#854d0e","Mood":"#475569","Metabolic":"#f57f17"};
+var P=[
+{n:"5-amino-1MQ",c:["Muscles","Weight Loss","Immune system"],b:["Assists with weight loss","Helps with muscle preservation","Body recomposition agent","Lowers cholesterol levels","Fights inflammation","Enhances aged muscle regeneration"],h:"\u2014",s:["NAD+"],x:[],e:["Difficulty sleeping","Difficulty participating in exercise"],d:{dose:"50 mg",route:"Oral (capsule)",freq:"Daily",cycle:"8 weeks on / 8 weeks off",note:"Take in the morning. No reconstitution needed."}},
+{n:"AOD-9604",c:["Weight Loss","Healing"],b:["Used for weight loss","Helps reduce body fat and prevent new fat growth","Fat burner","Stimulates cartilage growth and repair \u2014 potential osteoarthritis treatment"],h:"4 minutes",s:["Tirzepatide","Semaglutide","Retatrutide"],x:[],e:["Diarrhea","Flatulence","Increased appetite","Mild or moderate headache","Nausea"],d:{dose:"300 mcg",route:"Subcutaneous injection",freq:"Daily, 5 days on / 2 days off",cycle:"8 weeks on / 8 weeks off",note:"Inject in the morning on an empty stomach."}},
+{n:"ARA 290",c:["Healing","Immune system","Cognitive function"],b:["Promotes tissue repair","Relieves neuropathic pain","Fights diabetes","Boosts immune function"],h:"\u2014",s:[],x:[],e:["Elevated blood pressure","Fast heart rate","Liver enzyme elevation","Nausea/vomiting"],d:{dose:"2\u20134 mg",route:"Subcutaneous injection",freq:"Daily or every other day",cycle:"4\u20138 weeks",note:"Limited human dosing data. Work with a provider."}},
+{n:"Argireline",c:["Skin"],b:["Skin anti-age benefits","Extends the effect of anti-wrinkle injections"],h:"\u2014",s:["Snap-8"],x:[],e:["Dry, flaky skin","Redness","Stinging sensation"],d:{dose:"5\u201310% concentration",route:"Topical",freq:"Twice daily",cycle:"Ongoing",note:"Apply to clean skin. Often found in serums with Snap-8."}},
+{n:"BPC-157",c:["Healing","Immune system","Pain","Focus","Bones"],b:["Wound healing, soft tissue injury recovery, reduce inflammation","Bone, joint, tendons and ligaments health","GI health (helps with gastric ulcers)","Normalizing blood pressure","Strengthens the immune system","Positively impacts mood, behavior, and cognitive health","Exhibits potential anti-cancer properties","Stimulates formation of new blood vessels","Helps with scar tissue formation"],h:"4 hours",s:["GHK-Cu","TB-500","Thymosin Beta-4"],x:[],e:["Changes in blood pressure","Changes in heart rhythm","Dizziness","Fatigue","Hot flashes","Nausea and vomiting","Can affect mood if taking with SSRI","Discontinue if causes depression or anxiety symptoms"],d:{dose:"250\u2013500 mcg",route:"Subcutaneous or intramuscular injection; oral for gut",freq:"1\u20132x daily",cycle:"4\u20138 weeks on / 2\u20134 weeks off",note:"Inject near injury site when possible. Oral form (500 mcg capsule) best for GI healing. Can combine in same syringe with GHK-Cu."}},
+{n:"CJC-1295",c:["Muscles","Bones","Cognitive function","Energy","Healing","Immune system","Longevity","Sleep"],b:["Increases muscle mass and strength","Improves bone density","Increases lean mass","Increases overall energy and well-being","Used for burns or significant soft-tissue injury, post surgery","Improves sleep quality","Improves cognitive function"],h:"No DAC: 30 min \u00b7 DAC: 6\u20138 days",s:["Ibutamoren (MK-677)","Ipamorelin"],x:["Sermorelin","Tesamorelin"],e:["Water retention","Tingling","Numbness and decreased insulin","Tiredness, feeling of lethargy","Head rush or euphoria","Itching"],d:{dose:"100\u2013300 mcg (no DAC); 2 mg/week (with DAC)",route:"Subcutaneous injection",freq:"No DAC: daily before bed, 5 on / 2 off. DAC: once weekly",cycle:"8\u201312 weeks on / 4\u20138 weeks off",note:"Best combined with Ipamorelin. Inject on empty stomach 30 min before food or at bedtime. No carbs 30 min post-AM injection."}},
+{n:"Dihexa",c:["Longevity","Cognitive function"],b:["Combats Parkinson\u2019s and Alzheimer\u2019s disease","Improves learning and memory retention","Improves stroke recovery","Accelerates recovery from spinal cord injury and nerve damage","Protects against hearing loss"],h:"\u2014",s:["Cerebrolysin","Selank","Semax"],x:[],e:["Anxiety","Change of taste","Insomnia","Irritability","Mood swings","Nausea"],d:{dose:"10\u201320 mg",route:"Oral (capsule) or sublingual",freq:"Daily",cycle:"4\u20138 weeks",note:"Often combined with Tesofensine and/or Methylene Blue in compounded oral blends. Use under provider supervision."}},
+{n:"DSIP",c:["Sleep"],b:["Improves Sleep Quality","Reduces Chronic Pain","Fights Stress","Boosts Brain Power","Treats Depression","Lowers the Risk of Heart Disease","Lowers Blood Pressure","Prevents Cancer and Reduces Side Effects of Chemotherapy","Treats Symptoms of Diabetes","Provides Support for Alcohol and Drug Withdrawal"],h:"7\u20138 minutes",s:[],x:[],e:["Headache","Hypotension (low blood pressure)","Vagal reactions (dizziness, ringing ears, sweating)","Vomiting"],d:{dose:"100\u2013200 mcg",route:"Subcutaneous injection",freq:"Daily before bed",cycle:"4\u20138 weeks",note:"Administer 30\u201360 minutes before sleep. Pairs well with Selank for anxiety + sleep protocols."}},
+{n:"Epitalon",c:["Longevity"],b:["Slows down aging","Suppresses tumor development","Stimulates melatonin production, helping regulate sleep cycles","Prevents cardiovascular disease","Boosts brain health","Improves eye health","Boosts immunity","Treats symptoms of diabetes"],h:"\u2014",s:["Thymalin (Thymogen)"],x:[],e:["Diarrhea","Difficulty sleeping","Fatigue","Flu-like symptoms","Headache","Irregular heartbeat","Joint pain","Nausea"],d:{dose:"2 mg",route:"Subcutaneous injection",freq:"Daily in the evening",cycle:"20 days straight, 3x per year",note:"Often paired with Thymalin on the same cycle schedule. Inject in the evening to support melatonin production."}},
+{n:"Frag 176-191",c:["Weight Loss","Bones","Sleep"],b:["Induces fat breakdown","Prevents new fat growth","Does not affect glucose levels","Helps to strengthen bones","Can improve sleep patterns","Lowering blood sugar levels"],h:"Unknown in humans",s:["MOTS-C"],x:["AOD-9604"],e:["Injection site reactions","Sleepiness or lethargic feeling"],d:{dose:"250\u2013500 mcg",route:"Subcutaneous injection",freq:"1\u20132x daily",cycle:"8\u201312 weeks",note:"Inject on empty stomach, ideally morning or pre-workout. Do not combine with AOD-9604."}},
+{n:"GHK-Cu",c:["Longevity","Immune system"],b:["Enhances skin elasticity","Reduces fine lines and wrinkles","Reverses thinning of aging skin","Prevents aging through antioxidant effects","Accelerates wound healing","Improves lung health","Fights hair loss","Accelerates nerve regeneration","Fights anxiety","Combats cognitive dysfunction","Fights inflammation"],h:"\u2014",s:["BPC-157","Snap-8"],x:[],e:["Copper allergy (careful!)","If more than mild local ISR \u2014 discontinue","Dizziness","Fatigue","Headache","Increased appetite","Increased blood pressure","Nausea","Sun sensitivity","Nail lunula can turn blue (reverts in weeks)"],d:{dose:"1\u20132 mg (injection); topical varies",route:"Subcutaneous injection or topical",freq:"Daily",cycle:"8 weeks on / 8 weeks off",note:"Injectable: 1 mg/day days 1\u201315, then 2 mg/day days 16\u201330. Can be combined in same syringe with BPC-157. Topical use for skin/hair."}},
+{n:"GLOW (Blend)",c:["Healing","Skin","Longevity","Bones"],b:["Accelerated wound and tissue healing","Skin rejuvenation: collagen and elastin production","Reduced inflammation and swelling","Improved skin elasticity, firmness, and texture","Promotes new blood vessel formation","Supports connective tissue and joint repair","Hair growth support via GHK-Cu","Anti-aging at the cellular level"],h:"Varies (BPC-157 ~4 hrs; TB-500 ~1\u20132 days)",s:["Can combine with KPV \u2192 KLOW blend"],x:[],e:["Mild injection site reactions","Temporary fatigue","Headache","Nausea or digestive discomfort","Dizziness","Copper allergy risk from GHK-Cu","Changes in appetite"],d:{dose:"Per blend ratio (typically ~4 mg total)",route:"Subcutaneous injection",freq:"5 days on / 2 days off",cycle:"8 weeks on / 8 weeks off",note:"Contains BPC-157, TB-500, and GHK-Cu. Follow compounding pharmacy instructions for specific blend ratios."}},
+{n:"Humanin",c:["Longevity","Immune system","Cognitive function","Mitochondrial"],b:["Protects mitochondria from oxidative stress","Treats osteoporosis, cardiovascular diseases, diabetes, neurodegenerative diseases","May protect against kidney disease and organ inflammation","Can improve longevity"],h:"30 minutes",s:["MOTS-C","SS-31"],x:[],e:["Not reported"],d:{dose:"1\u20135 mg",route:"Subcutaneous injection",freq:"Daily or every other day",cycle:"4\u20138 weeks",note:"Limited clinical dosing data. Often stacked with MOTS-C and SS-31 for mitochondrial support."}},
+{n:"Ibutamoren (MK-677)",c:["Energy","Muscles","Sleep"],b:["Increase lean muscle mass","Increased metabolism","Decreased body fat","Improved energy","Cognitive performance","Increased endurance","Increased IGF-1","Supports joint health"],h:"24 hours",s:["Sermorelin","CJC-1295","Ipamorelin"],x:[],e:["Increased appetite","Headaches","Increased blood sugar levels","Increased insulin levels","Increased cortisol","Sleepiness","Mild lower extremity edema","Muscle pain"],d:{dose:"10\u201325 mg",route:"Oral (capsule/liquid)",freq:"Daily, before bed",cycle:"8\u201312 weeks on / 4\u20138 weeks off",note:"Take at bedtime to align with natural GH pulse. Monitor blood sugar and insulin. Start at 10 mg."}},
+{n:"Ipamorelin",c:["Sleep","Muscles","Weight Loss","Immune system","Longevity"],b:["Increased cellular repair and regeneration","Collagen production","Improve lean muscle mass","Decrease body fat","Improve sleep","Improve bone density","Anti-aging and improve overall well-being"],h:"2 hours",s:["CJC-1295","Ibutamoren (MK-677)","Tesamorelin"],x:[],e:["Facial flushing","Feeling warm","Tachycardia (rare, short-lived)","Injection site reactions","Headaches","Muscle pain","Water retention"],d:{dose:"200\u2013300 mcg",route:"Subcutaneous injection",freq:"1\u20132x daily, 5 days on / 2 off",cycle:"8\u201312 weeks on / 4 weeks off",note:"Best taken before bed on empty stomach. Often combined with CJC-1295 (no DAC) in same syringe for synergistic GH release."}},
+{n:"KLOW (Blend)",c:["Healing","Immune system","Skin","Longevity"],b:["Everything in GLOW blend plus:","Potent systemic anti-inflammatory effects via KPV","Immune modulation and antimicrobial protection","Gut healing (IBS, ulcerative colitis, intestinal repair)","Inhibits NF-\u03baB and MAPK inflammatory pathways","Tissue repair in chronic inflammation","Beneficial for autoimmune conditions","Supports gut-skin axis healing","Enhanced recovery from injury, surgery, or trauma"],h:"Varies by component",s:["NAD+","FOXO4-DRI","Growth hormone secretagogues"],x:[],e:["Mild injection site reactions","Temporary fatigue","Headache","Nausea or digestive discomfort","Dizziness","Copper allergy risk from GHK-Cu","Diarrhea (from KPV)"],d:{dose:"Per blend ratio (typically ~4\u20135 mg total)",route:"Subcutaneous injection",freq:"5 days on / 2 days off",cycle:"8 weeks on / 8 weeks off",note:"GLOW blend + KPV. Contains GHK-Cu 50mg, BPC-157, TB-500, and KPV. Follow pharmacy instructions."}},
+{n:"KPV",c:["Healing","Skin"],b:["Anti-inflammatory, metaflammation","Immune modulation","GI repair: IBS, ulcerative colitis, intestinal damage, colon cancer","Wound healing","Injury healing","Skin appearance (repairs skin barrier proteins)","Helps with psoriasis and eczema"],h:"\u2014",s:[],x:[],e:["Diarrhea","Headache","Nausea","Vomiting"],d:{dose:"200\u2013500 mcg (injection); 500 mcg (oral)",route:"Subcutaneous injection or oral capsule",freq:"Daily",cycle:"8 weeks",note:"Oral form effective for gut healing. Injectable for systemic anti-inflammatory effects."}},
+{n:"LL-37",c:["Immune system","Healing","Bones"],b:["Significantly boosts immune function","Fights inflammation and infection","Prevents cancer progression","Accelerates wound healing","Immune support","Lowers the risk of heart disease","Prevents lung injury","Promotes bone repair"],h:"\u2014",s:[],x:[],e:["Increased inflammation","Induction of autoimmune disease","Depression","Damage to sperm surface membranes","Atopic dermatitis and psoriasis"],d:{dose:"125 mcg",route:"Subcutaneous injection",freq:"Daily",cycle:"50 days straight, then 4 weeks off",note:"Potent antimicrobial peptide. Use with caution in autoimmune conditions. Monitor for immune over-activation."}},
+{n:"Matrixyl",c:["Skin"],b:["Improves appearance of fine lines and wrinkles","Improves skin texture","Increases skin firmness"],h:"\u2014",s:["Palmitoyl Tetrapeptide 7","Snap-8"],x:[],e:["Not reported"],d:{dose:"Varies by product (typically 2\u20138%)",route:"Topical (serum/cream)",freq:"1\u20132x daily",cycle:"Ongoing",note:"Apply to clean skin. Most effective when paired with Palmitoyl Tetrapeptide 7 and Snap-8."}},
+{n:"Melanotan 1",c:["Cognitive function","Immune system"],b:["Treats skin disorders and prevents skin cancer","Prevents heart disease","Fights inflammation","Lowers blood pressure","Improves cognitive function","Promotes recovery following a stroke","Promotes fat loss"],h:"\u2014",s:[],x:[],e:["Facial flushing","Gastrointestinal upset","Increased moles and freckles","Loss of appetite","Nausea","Tiredness","Unwanted tanning","Vomiting"],d:{dose:"250 mcg",route:"Subcutaneous injection",freq:"2 days per week",cycle:"8 weeks on / 8 weeks off",note:"Lower frequency than MT-2. Monitor moles and freckles. Used clinically for skin conditions."}},
+{n:"MOTS-C",c:["Mitochondrial","Energy","Weight Loss","Longevity"],b:["Significantly decreases fat accumulation in the liver","Improves cardiovascular health","Fights bone loss","Increases life expectancy","Fights bacterial infection","Delays atherosclerosis, Alzheimer\u2019s and chemo side-effects","Supports glucose/insulin regulation","Weight management via increased energy expenditure","Improves exercise tolerance","Prevents macular eye degeneration"],h:"\u2014",s:["Frag 176-191","Humanin","SS-31","Tesofensine"],x:[],e:["Fluid retention","High blood sugar","Stomach upset"],d:{dose:"1 mg",route:"Subcutaneous injection",freq:"5 days on / 2 days off",cycle:"8 weeks on / 8 weeks off",note:"Inject in the morning. Some protocols use 4 injections spaced 5 days apart over 20 days, then 4 months off (up to 3 cycles/year)."}},
+{n:"NAD+",c:["Longevity","Immune system","Cognitive function","Weight Loss","Muscles"],b:["Produces anti-aging benefits","Increases energy levels","Weight loss","Increases muscle mass and strength","Improves cognitive function","Improves cardiovascular, liver, kidney health","Lowers blood pressure","Boosts immune function"],h:"\u2014",s:["5-amino-1MQ"],x:[],e:["Decreased blood phosphorus","Decreased insulin sensitivity","Decreased platelets","Dizziness","Frontal dull headaches","Nausea"],d:{dose:"50\u2013100 mg (SQ); 250\u2013750 mg (IV)",route:"Subcutaneous injection, IV infusion, or oral",freq:"SQ: daily to 3x/week. IV: weekly to monthly",cycle:"Varies; often ongoing",note:"SQ self-injection most practical. IV provides highest bioavailability but requires clinic visit. Oral NMN/NR are precursor alternatives."}},
+{n:"PE 22-28",c:["Mood"],b:["Similar to antidepressant"],h:"\u2014",s:[],x:[],e:["Not reported"],d:{dose:"Varies (compounded formulations)",route:"Subcutaneous injection or oral",freq:"Daily",cycle:"4\u20138 weeks",note:"Limited dosing literature. Typically found in compounded blends with Dihexa. Work with a provider."}},
+{n:"Retatrutide",c:["Weight Loss","Metabolic","Energy"],b:["Substantial weight loss (up to 24% body weight in 48 weeks)","Triple-agonist: GLP-1, GIP, and glucagon receptors","Improved glycemic control","Reduced liver fat and NAFLD/NASH benefits","Decreased triglycerides and improved cholesterol","Improved blood pressure","Enhanced fat oxidation via glucagon receptor","Appetite suppression and slowed gastric emptying"],h:"~6 days",s:["Tirzepatide","Semaglutide (same class, not typically combined)"],x:["Other GLP-1 agonists (do not stack)"],e:["Nausea","Vomiting","Diarrhea","Constipation","Abdominal distention","Fatigue","Headache","Increased heart rate (mild)","Injection site reactions","Elevated liver enzymes (rare)","Potential pancreatitis (rare)"],d:{dose:"Start 0.5 mg; titrate to 4\u201312 mg",route:"Subcutaneous injection",freq:"Once weekly",cycle:"Until goal weight; 8\u201312+ weeks",note:"Titrate slowly: 0.5 mg \u2192 1 mg \u2192 2 mg \u2192 4 mg over weeks. Do not stack with other GLP-1 agonists."}},
+{n:"Selank",c:["Cognitive function","Immune system"],b:["Anti-anxiety","Improves cognitive function","Boosts immune function","Treats alcohol withdrawal symptoms","Improves liver health"],h:"\u2014",s:["Dihexa","Semax"],x:[],e:["Dizziness","Fatigue","Hair loss","Headaches","Nasal irritations","Nausea","Sore throat"],d:{dose:"200\u2013400 mcg (nasal); 100\u2013300 mcg (SQ)",route:"Nasal spray or subcutaneous injection",freq:"Nasal: 2\u20133x daily. SQ: once daily",cycle:"2\u20134 weeks",note:"Nasal spray is the most-studied route. Often stacked with Semax for combined cognitive + anxiolytic effects."}},
+{n:"Semax",c:["Cognitive function","Mood"],b:["Improves heart health","Boosts immunity","Accelerates wound healing","Improves brain health (memory, attention, learning)","Lowers the risk of stroke","Improves mood"],h:"\u2014",s:["Dihexa","Selank"],x:[],e:["Higher doses can lead to desensitization","Hair loss","Discoloration of nasal cavity","Increased blood sugar in diabetics"],d:{dose:"200\u2013600 mcg (nasal); 100\u2013300 mcg (SQ)",route:"Nasal spray or subcutaneous injection",freq:"Nasal: 1\u20132 sprays per nostril, 1\u20132x daily. SQ: once daily",cycle:"2\u20134 weeks on / 2 weeks off",note:"Take in the morning for cognitive enhancement. Increases BDNF. Pairs well with Selank."}},
+{n:"Sermorelin",c:["Longevity","Weight Loss","Muscles","Cognitive function"],b:["Reduced body fat","Increased energy and vitality","Improved mental sharpness","Increased strength and lean muscle mass"],h:"6 minutes",s:["Ibutamoren (MK-677)"],x:["CJC-1295"],e:["Not reported"],d:{dose:"200\u2013500 mcg",route:"Subcutaneous injection",freq:"Daily before bed",cycle:"3\u20136 months",note:"Inject at bedtime on empty stomach. Do not combine with CJC-1295 (overlap). Commonly combined with Ipamorelin."}},
+{n:"Snap-8",c:["Skin"],b:["Reduce deep wrinkles and fine lines","Improve skin elasticity"],h:"\u2014",s:["HA","Matrixyl","GHK-Cu","Ceramides","Vitamin E","Vitamin B","Argireline"],x:["High PH","AHA","Vitamin C","Retinol","Vitamin A"],e:["Not reported"],d:{dose:"3\u201310% concentration",route:"Topical (serum)",freq:"1\u20132x daily",cycle:"Ongoing",note:"Avoid combining with high-pH products, AHA, Vitamin C, Retinol. Best paired with Matrixyl and Argireline."}},
+{n:"SS-31",c:["Mitochondrial","Healing","Focus","Longevity"],b:["Repair cells","Macular degeneration","Muscle weakness","Energy","Cognitive function","Improves cardiovascular health","Prevents kidney injury","Treats lung injury"],h:"\u2014",s:["Humanin","MOTS-C","Tesofensine"],x:[],e:["Not reported"],d:{dose:"0.5\u20131 mg",route:"Subcutaneous injection",freq:"Daily",cycle:"4\u20138 weeks",note:"Targets mitochondrial cardiolipin directly. Limited human dosing data; work with a provider. Stacks well with MOTS-C and Humanin."}},
+{n:"TB-500",c:["Healing","Longevity"],b:["Healing and tissue repair","Muscle atrophy treatment","Cardiovascular disease treatment","Provides pain relief","Strong anti-inflammatory properties","Reducing consequences of aging and viral infection"],h:"1\u20132 days",s:["BPC-157","Thymosin Alpha-1"],x:[],e:["Not reported"],d:{dose:"500 mcg \u2013 2.5 mg",route:"Subcutaneous injection",freq:"2\u20133x per week",cycle:"8 weeks on / 8 weeks off",note:"Loading phase: 750 mcg\u20132.5 mg 2x/week for 4\u20136 weeks, then maintenance at 500 mcg 1\u20132x/week. Often stacked with BPC-157 (Wolverine Stack)."}},
+{n:"Tesamorelin",c:["Weight Loss","Bones","Muscles","Focus","Sleep"],b:["Reduce triglycerides, liver and visceral fat","Decrease middle fat","Improve bone mineral density","Supports muscle metabolism","Benefits cardiovascular health","Can improve cognitive function","May be better than CJC-1295 depending on needs"],h:"30 minutes",s:["Ipamorelin"],x:["CJC-1295"],e:["Injection site reactions","Difficulty breathing","Dizziness","Elevated blood sugar","Fast heartbeat","Hives","Joint pain","Night sweats","Numbness","Rash","Vomiting"],d:{dose:"1 mg",route:"Subcutaneous injection",freq:"Daily (AM and/or PM), 5 on / 2 off",cycle:"8\u201312 weeks on / 4\u20138 weeks off",note:"FDA-approved for HIV lipodystrophy. Effective for visceral fat reduction. Do not combine with CJC-1295. Pairs well with Ipamorelin."}},
+{n:"Tesofensine",c:["Focus","Weight Loss","Energy"],b:["Appetite suppressant","Decreases triglycerides","Increased basal metabolic rate","Sustained weight loss (fat loss, waist reduction)","Improves cognitive health","Improves mood","Increases energy levels"],h:"\u2014",s:["MOTS-C","SS-31"],x:[],e:["Constipation","Diarrhea","Dry mouth","Headache","Changes in blood pressure","Increased heart rate","Insomnia","Nausea"],d:{dose:"0.25\u20130.5 mg",route:"Oral (capsule)",freq:"Daily in the morning",cycle:"8\u201312 weeks",note:"Start at 0.25 mg and titrate up. Monitor heart rate and blood pressure. Often compounded with Dihexa or Methylene Blue."}},
+{n:"Thymalin/Thimogen",c:["Longevity","Immune system"],b:["Treatment of immune disorders","An anti-aging agent","Improves respiratory and cardiovascular health","Enhanced anti-inflammatory properties","Potential anti-tumor activity"],h:"\u2014",s:["Epitalon"],x:[],e:["Not reported"],d:{dose:"2 mg",route:"Subcutaneous injection",freq:"Daily in the evening",cycle:"20 days straight, 3x per year",note:"Often run on the same cycle as Epitalon. Originally developed at the St. Petersburg Institute of Bioregulation and Gerontology."}},
+{n:"Thymosin Alpha-1",c:["Immune system"],b:["Eradicates bacteria, viruses, and fungi","Boosts immune system","Suppresses cancer and tumor growth","Accelerates wound healing","Fights inflammation","Increases vaccine effectiveness"],h:"2 hours",s:["Thymosin Beta-4","TB-500"],x:[],e:["Fatigue","Fever","Low white blood cells","Muscle aches","Nausea","Vomiting"],d:{dose:"1.5 mg",route:"Subcutaneous injection",freq:"5 days on / 2 days off",cycle:"8 weeks on / 8 weeks off",note:"Clinically approved as Zadaxin in some countries. Can be used before starting BPC-157 to modulate immune system."}},
+{n:"Thymosin Beta-4",c:["Immune system","Healing","Cognitive function"],b:["Boosts the immune system","Wound healing","Tissue repair","Reduce inflammation","Enhance collagen deposition","Improves heart health","Improves liver health","Improves eye health","Promotes nerve regeneration","Improves brain health","Increases flexibility"],h:"\u2014",s:["Thymosin Alpha-1","BPC-157"],x:[],e:["Dizziness","Headache","Lethargy","Nausea","Tiredness"],d:{dose:"750 mcg \u2013 2.5 mg",route:"Subcutaneous injection",freq:"2\u20133x per week",cycle:"8 weeks on / 8 weeks off",note:"Full-length version of TB-500 (43 amino acids vs 7). Dosing similar to TB-500. Often combined with BPC-157."}},
+{n:"Tirzepatide",c:["Weight Loss","Metabolic","Energy"],b:["Significant weight loss (up to 22.5% body weight)","Improved glycemic control and HbA1c reduction","Reduced visceral and liver fat","Decreased triglycerides and improved lipid profile","Improved insulin sensitivity","Reduced blood pressure","Potential cardiovascular benefits","Appetite suppression and reduced food intake"],h:"5 days",s:["AOD-9604","Semaglutide (same class, not typically combined)"],x:["Other GLP-1 agonists (do not stack)"],e:["Nausea","Vomiting","Diarrhea","Constipation","Decreased appetite","Abdominal pain","Dyspepsia","Fatigue","Hair loss","Injection site reactions","Potential pancreatitis (rare)"],d:{dose:"Start 2.5 mg; titrate to 5\u201315 mg",route:"Subcutaneous injection",freq:"Once weekly",cycle:"Until goal weight; often 12\u201324+ weeks",note:"Titrate every 4 weeks: 2.5 \u2192 5 \u2192 7.5 \u2192 10 \u2192 12.5 \u2192 15 mg. Do not stack with other GLP-1 agonists. FDA-approved as Mounjaro/Zepbound."}}
+];
+var names=P.map(function(p){return p.n});
+var cats=[]; var cm={}; P.forEach(function(p){p.c.forEach(function(c){if(!cm[c]){cm[c]=1;cats.push(c)}})}); cats.sort();
+var search="",cat=null,sel=null;
+function isMob(){return window.innerWidth<768}
+function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
+function fg(c){return CC[c]||"#a1a1aa"}
+function renderFilters(){
+  var el=document.getElementById("catFilters");
+  var h='<button class="cat-chip '+(cat?'':'active')+'" data-c="">All</button>';
+  cats.forEach(function(c){var a=cat===c;var st=a?'background:'+fg(c)+';color:#fff;border-color:'+fg(c):'';h+='<button class="cat-chip '+(a?'active':'')+'" data-c="'+esc(c)+'" style="'+st+'">'+esc(c)+'</button>';});
+  el.innerHTML=h;
+  el.querySelectorAll(".cat-chip").forEach(function(b){b.addEventListener("click",function(){var v=b.getAttribute("data-c");cat=v===""?null:(cat===v?null:v);renderFilters();renderList();});});
+}
+function renderList(){
+  var el=document.getElementById("pepList");
+  var f=P.filter(function(p){var ms=!search||p.n.toLowerCase().indexOf(search.toLowerCase())!==-1;var mc=!cat||p.c.indexOf(cat)!==-1;return ms&&mc;});
+  if(!f.length){el.innerHTML='<div class="no-match">No peptides match your search.</div>';return}
+  var h="";
+  f.forEach(function(p){var a=sel&&sel.n===p.n;var tags=p.c.slice(0,3).map(function(c){return '<span class="pep-mini-tag" style="background:'+fg(c)+'18;color:'+fg(c)+';filter:brightness(1.6)">'+esc(c)+'</span>'}).join("");var more=p.c.length>3?'<span class="pep-item-more">+'+String(p.c.length-3)+'</span>':"";h+='<button class="pep-item '+(a?'active':'')+'" data-n="'+esc(p.n)+'"><div class="pep-item-name">'+esc(p.n)+'</div><div class="pep-item-tags">'+tags+more+'</div></button>';});
+  el.innerHTML=h;
+  el.querySelectorAll(".pep-item").forEach(function(b){b.addEventListener("click",function(){sel=P.filter(function(p){return p.n===b.getAttribute("data-n")})[0];renderList();renderDetail();if(isMob())document.getElementById("app").classList.add("showing-detail");});});
+}
+function go(name){var f=P.filter(function(p){return p.n===name})[0];if(f){sel=f;renderList();renderDetail();if(isMob())document.getElementById("app").classList.add("showing-detail")}}
+function renderDetail(){
+  var el=document.getElementById("detailContent");var p=sel;
+  if(!p){el.innerHTML='<div class="empty-state"><div><div class="empty-icon">&#x2B21;</div><div class="empty-title">Select a peptide</div><div class="empty-sub">Choose from the list to view full details</div></div></div>';return}
+  var tags=p.c.map(function(c){return '<span class="detail-tag" style="background:'+fg(c)+'20;color:'+fg(c)+';filter:brightness(1.5)">'+esc(c)+'</span>'}).join("");
+  var badges='<div class="info-badges">';
+  if(p.h!=="\u2014") badges+='<div class="info-badge"><span class="info-badge-label">Half-Life</span><span class="info-badge-value">'+esc(p.h)+'</span></div>';
+  if(p.d&&p.d.route) badges+='<div class="info-badge"><span class="info-badge-label">Route</span><span class="info-badge-value">'+esc(p.d.route)+'</span></div>';
+  badges+='</div>';
+  var ben=p.b.map(function(b){return '<div class="benefit-row"><span class="benefit-dot">\u25CF</span><span class="benefit-text">'+esc(b)+'</span></div>'}).join("");
+  // Dosage section
+  var doseH="";
+  if(p.d){
+    doseH='<div class="section"><div class="section-header"><span class="section-icon">&#x2316;</span><span class="section-title">Suggested Dosage</span></div>';
+    doseH+='<div class="dose-card">';
+    doseH+='<div class="dose-row"><span class="dose-label">Dose</span><span class="dose-val">'+esc(p.d.dose)+'</span></div>';
+    doseH+='<div class="dose-row"><span class="dose-label">Frequency</span><span class="dose-val">'+esc(p.d.freq)+'</span></div>';
+    doseH+='<div class="dose-row"><span class="dose-label">Cycle</span><span class="dose-val">'+esc(p.d.cycle)+'</span></div>';
+    if(p.d.note) doseH+='<div class="dose-note">'+esc(p.d.note)+'</div>';
+    doseH+='</div></div>';
+  }
+  var hasSyn=p.s.length>0,hasCon=p.x.length>0;
+  var synH=hasSyn?p.s.map(function(s){var lk=names.indexOf(s)!==-1;return '<span class="'+(lk?'syn-pill clickable':'syn-pill')+'" '+(lk?'data-l="'+esc(s)+'"':"")+'>'+esc(s)+'</span>'}).join(""):"";
+  var conH=hasCon?p.x.map(function(c){var lk=names.indexOf(c)!==-1;return '<span class="'+(lk?'con-pill clickable':'con-pill')+'" '+(lk?'data-l="'+esc(c)+'"':"")+'>'+esc(c)+'</span>'}).join(""):"";
+  var synSec=hasSyn?'<div class="section compact"><div class="section-header"><span class="section-icon">&#x2B21;</span><span class="section-title">Synergistic With</span></div><div class="pill-wrap">'+synH+'</div></div>':"";
+  var conSec=hasCon?'<div class="section compact"><div class="section-header"><span class="section-icon">&#x26A0;</span><span class="section-title">Avoid Combining With</span></div><div class="pill-wrap">'+conH+'</div></div>':"";
+  var colCls=(hasSyn&&hasCon)?"two-col":(hasSyn||hasCon)?"two-col single":"";
+  var combo=(hasSyn||hasCon)?'<div class="'+colCls+'">'+synSec+conSec+'</div>':"";
+  var seH="";
+  if(p.e.length>0&&p.e[0]!=="Not reported"){seH='<div class="section"><div class="section-header"><span class="section-icon">&#x25B3;</span><span class="section-title">Possible Side Effects</span></div><div class="pill-wrap">'+p.e.map(function(s){return '<span class="se-pill">'+esc(s)+'</span>'}).join("")+'</div></div>';}
+  else{seH='<div class="section"><div class="section-header"><span class="section-icon">&#x25B3;</span><span class="section-title">Possible Side Effects</span></div><span class="se-none">No side effects reported</span></div>';}
+  var disc='<div class="disclaimer">&#x26A0; Dosages shown are commonly referenced ranges from clinical and practitioner literature. These are not prescriptions. Always work with a qualified healthcare provider before starting any peptide protocol.</div>';
+  el.innerHTML='<div style="margin-bottom:20px"><h2>'+esc(p.n)+'</h2><div class="detail-tags">'+tags+'</div></div>'+badges+'<div class="section"><div class="section-header"><span class="section-icon">&#x2726;</span><span class="section-title">Key Benefits</span></div><div>'+ben+'</div></div>'+doseH+combo+seH+disc;
+  el.querySelectorAll("[data-l]").forEach(function(pill){pill.addEventListener("click",function(){go(pill.getAttribute("data-l"))})});
+  el.scrollTop=0;
+}
+document.getElementById("searchInput").addEventListener("input",function(e){search=e.target.value;renderList()});
+document.getElementById("backBtn").addEventListener("click",function(){document.getElementById("app").classList.remove("showing-detail")});
+renderFilters();renderList();renderDetail();
+</script>
+</body>
+</html>
